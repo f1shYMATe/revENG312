@@ -1,4 +1,4 @@
-# Fuse settings (ATmega16A / ATmega32A)
+# Fuse settings
 
 > ⚠️ **Wrong fuses can lock you out of the chip.**
 > Wrong setting of `SPIEN` will disable ISP programming, and lock you out. A wrong `CKSEL` value potentially leaves the chip without a working clock.
@@ -6,13 +6,24 @@
 
 I recommend using a [fuse calculator](https://www.engbedded.com/fusecalc/) for a better overview and convenient flash command generation.
 
-## Settings for revENG312
+All values below have SPI programming and brown-out detection (BOD) enabled. I recommend enabling BOD: it prevents flash/EEPROM corruption that happens on rare occasions (see this [report](brownout_memory_corruption.md)). Two thresholds are available; their differences are listed in [Choosing the BOD threshold](#choosing-the-bod-threshold).
 
-I recommend enabling BOD (brown out-detection). This prevents flash memory/EEPROM corruption that happens on rare occasions. Check out this [report](brownout_memory_corruption.md) for more details.
+The *avrdude arguments* column can be appended directly to an avrdude command line; complete commands are in [Flashing with ISP](flashing_isp.md).
 
-The tables below show the fuses used for MCU with external crystal, SPI and BOD enabled. The BOD threshold is selected with the `BODLEVEL` bit (bit 7) of the low fuse; `0x3F` and `0xBF` differ only in that bit. The high fuse does not depend on the BOD threshold.
+**Go to your board:**
 
-### ATmega16A
+| Board | Section |
+|---|---|
+| MK-312 with ATmega16A, micro312 | [ATmega16A](#atmega16a--mk-312-micro312-et-312) |
+| ET-312 | [ATmega16A on the internal oscillator](#atmega16a-on-the-internal-oscillator-et-312) |
+| MK-312 with ATmega32A | [ATmega32A](#atmega32a--mk-312) |
+| MK-312 with ATmega1284P | [ATmega1284P](#atmega1284p--mk-312) |
+
+The [BOD threshold comparison](#choosing-the-bod-threshold) follows after the MCU sections.
+
+## ATmega16A — MK-312, micro312, ET-312
+
+External crystal (MK-312, micro312):
 
 | Bootloader | BOD threshold | lfuse | hfuse | avrdude arguments |
 |---|---|---|---|---|
@@ -21,7 +32,22 @@ The tables below show the fuses used for MCU with external crystal, SPI and BOD 
 | ❌ no | 4.0 V | `0x3F` | `0xDF` | `-U lfuse:w:0x3f:m -U hfuse:w:0xdf:m` |
 | ❌ no | 2.7 V | `0xBF` | `0xDF` | `-U lfuse:w:0xbf:m -U hfuse:w:0xdf:m` |
 
-### ATmega32A
+The BOD threshold is selected with the `BODLEVEL` bit (bit 7) of the low fuse; `0xBF` and `0x3F` differ only in that bit. The high fuse does not depend on the threshold.
+
+### ATmega16A on the internal oscillator (ET-312)
+
+The ET-312 has no crystal. Its stock low fuse is `0x24` (internal 8 MHz RC oscillator, BOD at 4.0 V).
+
+| Bootloader | BOD threshold | lfuse | hfuse | avrdude arguments |
+|---|---|---|---|---|
+| ✅ yes | 4.0 V | `0x24` | `0xDC` | `-U lfuse:w:0x24:m -U hfuse:w:0xdc:m` |
+| ✅ yes | 2.7 V | `0xA4` | `0xDC` | `-U lfuse:w:0xa4:m -U hfuse:w:0xdc:m` |
+
+> **ET-312:** there is no need to change any fuse. Keep the stock bootloader and upload the `.upg` ([Updating](updating.md#atmega16a--mk-312-micro312-et-312)). The revENG312 bootloader on the internal oscillator needs a hand-patched calibration byte, and the application alone (no bootloader) is not recommended — see [Internal oscillator and OSCCAL](bootloader.md#internal-oscillator-and-osccal).
+
+## ATmega32A — MK-312
+
+External crystal:
 
 | Bootloader | BOD threshold | lfuse | hfuse | avrdude arguments |
 |---|---|---|---|---|
@@ -30,48 +56,39 @@ The tables below show the fuses used for MCU with external crystal, SPI and BOD 
 | ❌ no | 4.0 V | `0x3F` | `0xDF` | `-U lfuse:w:0x3f:m -U hfuse:w:0xdf:m` |
 | ❌ no | 2.7 V | `0xBF` | `0xDF` | `-U lfuse:w:0xbf:m -U hfuse:w:0xdf:m` |
 
-### Choosing the BOD threshold (2.7 V or 4.0 V)
+The BOD threshold is selected with the `BODLEVEL` bit (bit 7) of the low fuse; `0xBF` and `0x3F` differ only in that bit. The high fuse does not depend on the threshold.
 
-Both thresholds protect against the memory corruption described in the [report](brownout_memory_corruption.md). They differ in how much the supply voltage may sag before the MCU is held in reset. Datasheet tolerances: 2.7 V setting = 2.5–2.9 V, 4.0 V setting = 3.7–4.5 V; hysteresis is only about 50 mV.
+### ATmega32A on the internal oscillator
 
-**2.7 V (`0xBF`): the default choice.**
+Use lfuse `0x24` (BOD 4.0 V) or `0xA4` (BOD 2.7 V) instead of the values above; the high fuse stays the same. The bootloader's calibration byte has to match your chip — see [Internal oscillator and OSCCAL](bootloader.md#internal-oscillator-and-osccal).
 
-- At 8 MHz, the ATmega16A/32A is specified down to 2.7 V, so this threshold keeps the MCU itself within its operating range.
-- It tolerates short supply dips without a reset, for example load spikes from the output stage, a weak battery, or a noisy supply.
-- The drawback: between about 4.5 V and 2.7 V the MCU keeps running while the rest of the 5 V circuitry (LCD, ADC readings referenced to the supply, output stage control) may already misbehave.
+## ATmega1284P — MK-312
 
-**4.0 V (`0x3F`): when you want the device to stop early.**
+External crystal:
 
-- The MCU resets as soon as the 5 V rail is clearly out of regulation, so firmware never runs with a sagging supply. EEPROM writes keep a larger voltage margin.
-- The drawback: the margin to the nominal 5 V is small. In the worst case the threshold is 4.5 V, only 0.25 V below a 5 V ±5 % rail. Supply ripple, load spikes, or regulator dropout on a low battery can then cause unexpected resets during operation.
-- Check your supply first: measure the 5 V rail under load (output running at high levels, battery near empty). Only choose 4.0 V if it stays well above 4.5 V.
+| Bootloader | BOD threshold | lfuse | hfuse | efuse | avrdude arguments |
+|---|---|---|---|---|---|
+| ✅ yes | 4.3 V | `0xFF` | `0xDC` | `0xFC` | `-U lfuse:w:0xff:m -U hfuse:w:0xdc:m -U efuse:w:0xfc:m` |
+| ✅ yes | 2.7 V | `0xFF` | `0xDC` | `0xFD` | `-U lfuse:w:0xff:m -U hfuse:w:0xdc:m -U efuse:w:0xfd:m` |
+| ❌ no | 4.3 V | `0xFF` | `0xDF` | `0xFC` | `-U lfuse:w:0xff:m -U hfuse:w:0xdf:m -U efuse:w:0xfc:m` |
+| ❌ no | 2.7 V | `0xFF` | `0xDF` | `0xFD` | `-U lfuse:w:0xff:m -U hfuse:w:0xdf:m -U efuse:w:0xfd:m` |
 
-If unsure, use 2.7 V. Change to 4.0 V only if your supply is known to be stable, or if you prefer a clean reset over running with a degraded supply.
+The BOD threshold is selected with the `BODLEVEL` bits of the extended fuse (`efuse`); the low fuse stays the same.
 
+### ATmega1284P on the internal oscillator
 
-## Reading and writing fuses with avrdude
+Use lfuse `0xE2` (internal 8 MHz RC oscillator) instead of `0xFF`; the high and extended fuses stay the same. The ATmega1284P calibrates its internal oscillator to 8 MHz by itself, no further steps needed.
 
-In all commands below, replace `-c usbasp` with your programmer (`-c stk500v1 -P COMx -b 19200` for Arduino-as-ISP, `-c atmelice_isp`, …) and `-p m16a` for different MCU (`-p m32a` for ATmega32A).
+## Choosing the BOD threshold
 
-Read the current values:
+Both thresholds protect against the memory corruption described in the [report](brownout_memory_corruption.md). They differ in how far the supply voltage may sag before the MCU is held in reset. The original ET-312 fuse setting uses 4.0 V (lfuse `0x24`).
 
-```sh
-avrdude -c usbasp -p m16a -U lfuse:r:-:h -U hfuse:r:-:h
-```
+| | 4.0 V (ATmega16A/32A) / 4.3 V (ATmega1284P) | 2.7 V |
+|---|---|---|
+| Datasheet range | 3.7–4.5 V / 4.1–4.5 V | 2.5–2.9 V |
+| When the 5 V rail sags | The MCU resets as soon as the rail is clearly out of regulation; firmware never runs on a degraded supply | The MCU keeps running down to about 2.7 V, within its 8 MHz specification |
+| Rest of the 5 V circuitry | Stops together with the MCU | LCD, supply-referenced ADC readings and output stage control may misbehave between about 4.5 V and 2.7 V while the MCU keeps running |
+| Short supply dips (load spikes, weak battery, noisy supply) | Can cause unexpected resets: the worst-case threshold of 4.5 V is only 0.25 V below a 5 V −5 % rail | Tolerated without a reset |
+| Voltage margin for EEPROM writes | Larger | Smaller |
 
-Write (example for ATmega16A with bootloader, BOD at 2.7 V):
-
-```sh
-avrdude -c usbasp -p m16a -U lfuse:w:0xBF:m -U hfuse:w:0xDC:m
-```
-
-For BOD at 4.0 V, use `-U lfuse:w:0x3F:m` instead.
-
-
-## Running on the internal oscillator (advanced)
-
-The fuse values above assume an external crystal. The original box runs without one: its low fuse is `0x24` (internal 8 MHz RC oscillator, BOD at 4.0 V). The equivalent with BOD at 2.7 V is `0xA4`. The high fuse stays as in the tables above.
-
-The bootloader loads the very last byte of its image (`0x3FF` on the ATmega16A, `0x7FF` on the ATmega32A) into `OSCCAL`. It is `0x9A` by default and only matters when the MCU runs on the internal oscillator. To trim the frequency to your individual MCU, change this byte in the bootloader `.hex` to the oscillator calibration value stored in the MCU's signature row, before flashing it.
-
-This is intended for users who know how to edit a byte in a hex file; no further instructions are given here.
+The hysteresis is only about 50 mV for all thresholds. To see how much margin your device has for the higher threshold, measure the 5 V rail under load (output running at high levels, battery near empty).

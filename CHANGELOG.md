@@ -7,6 +7,38 @@ Firmware and bootloader are versioned separately. Firmware versions use the form
 # revENG312 Firmware
 - Full reimplementation of the original's main features, plus additional features and bug fixes listed in the [Reference Manual](docs/reference_manual/README.md#whats-new-or-different-at-a-glance).
 
+## [v1.0.05b] — 2026-11-29
+
+First published release with ATmega1284P support (from v1.0.04b), and first release for the ET-312. Same application as v1.0.04b, except for the faster dial averaging.
+
+### Added
+- Firmware for the MK-312 with ATmega1284P (`firmware/mk312/m1284/`). With `fw-utils.py`, the ATmega1284P needs the additional argument `-m m1284`.
+- Firmware for the ET-312 (`firmware/et312/`). Same as the MK-312 ATmega16A build, but the LCD shows UP/DOWN arrows instead of LEFT/RIGHT. Recommended: upload the `.upg` through the stock bootloader (see [Bootloader](docs/bootloader.md#internal-oscillator-and-osccal)).
+
+### Changed
+- Increased the dial averaging speed: all dials respond faster.
+- The ATmega32A and ATmega1284P `.upg` files are now trimmed images, which shortens uploads. They **require revENG312 bootloader v2.0**. The ATmega16A `.upg` files are unchanged and still work with the stock bootloader.
+
+### Tools
+- `fw-utils.py` v1.2:
+  - `-m` / `--mcu` (`m16a`, `m32a`, `m1284`) replaces `-s` / `--size`. The ATmega32A needs `-m m32a`, the ATmega1284P `-m m1284`.
+  - New option `-t` / `--trim` to create trimmed `.upg` images and to restore full images from them. It is not needed to upload the provided `.upg` files.
+  - Status output, upload progress and clearer error messages (an input that doesn't fit the selected MCU suggests the right `-m`).
+- `xmodem_crc.py`: longer timeout tolerance at the end of the upload.
+
+### Notes for app developers
+- The firmware version reported at `0x00FD`–`0x00FF` is now `0x01 0x00 0x05`.
+
+## [v1.0.04b] — 2026-11-17 (not published)
+
+### Added
+- Firmware for the MK-312 with ATmega1284P.
+
+### Fixed
+- A few minor bugs.
+
+Everything else in this release is internal: code restructuring and internal cleanup. No visible change.
+
 ## [v1.0.03b] — 2026-11-16
 
 Maintenance release. The bootloader is unchanged (v1.2).
@@ -24,7 +56,7 @@ Everything else in this release is internal: code restructuring and internal cle
 ATmega32A support (public beta) and bug fixes.
 
 ### Added
-- Firmware for the MK-312 with ATmega32A (`firmware/mk312/m32a/`). With `fw-utils.py`, the ATmega32A needs the additional argument `-s 0x7800`.
+- Firmware for the MK-312 with ATmega32A (`firmware/mk312/m32a/`). With `fw-utils.py`, the ATmega32A needs the additional argument `-s 0x7800` (`-m m32a` from `fw-utils.py` v1.2 on).
 
 ### Fixed
 - After a link timeout, pressing MENU twice didn't completely reload the favourite routine.
@@ -68,12 +100,31 @@ First public beta release.
 <br>
 
 # revENG312 Bootloader
-- XMODEM-CRC bootloader, compatible with the `.upg` format
-- Three builds: 19'200, 38'400, 250'000 baud
+- XMODEM-CRC bootloader, compatible with the `.upg` format. v2.0 also accepts trimmed images.
+- Three builds per MCU: 19'200, 38'400, 250'000 baud
+- Current versions: v1.4 for the ATmega16A, v2.0 for the ATmega32A and ATmega1284P
+
+## [v2.0] — 2026-11-21
+
+ATmega32A and ATmega1284P only. First builds for the ATmega1284P.
+
+- Redesigned to accept trimmed `.upg` images, which shortens uploads. Full-size images are still accepted.
+- Includes the stability improvement of v1.4.
+
+## [v1.4] — 2026-11-20
+
+ATmega16A. Updating is recommended for all ATmega16A boxes running the revENG312 bootloader (v1.1 or v1.2). Boxes on the stock bootloader, including the ET-312, need nothing.
+
+- Stability improvement.
+
+## [v1.3] — 2026-11-17 (not published)
+
+- Smaller code size.
+- Code cleanup.
 
 ## [v1.2] — 2026-11-14
 
-Adds the ATmega32A builds. The code is functionally the same as v1.1, but the image layout changed: the very last byte of the image (`0x3FF` on the ATmega16A, `0x7FF` on the ATmega32A) used to be the last character of the copyright signature. It is now `0x9A` and gets loaded into `OSCCAL`. This only matters if the MCU runs on its internal oscillator (see [fuses.md](docs/fuses.md#running-on-the-internal-oscillator-advanced)).
+Adds the ATmega32A builds. The code is functionally the same as v1.1, but the image layout changed: the very last byte of the image (flash address `0x3FFF` on the ATmega16A, `0x7FFF` on the ATmega32A) used to be the last character of the copyright signature. It is now `0x9A` and gets loaded into `OSCCAL`. This only matters if the MCU runs on its internal oscillator (see [Internal oscillator and OSCCAL](docs/bootloader.md#internal-oscillator-and-osccal)).
 
 ## [v1.1] — 2026-11-04
 

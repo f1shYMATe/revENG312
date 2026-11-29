@@ -6,6 +6,10 @@
 xmodem_crc.py - minimal xmodem-CRC sender
 Drop-in replacement for the xmodem PyPI library.
 
+Usage in fw-utils.py:
+    from xmodem_crc import XmodemCRC
+    modem = XmodemCRC(getc, putc, progress)    # progress(block, total) is optional
+    modem.send(io.BytesIO(self.input_file))
 """
 
 import logging
@@ -22,6 +26,7 @@ MAX_RETRIES    = 16
 BLOCK_SIZE     = 128
 TIMEOUT        = 2.0   # seconds per byte read
 EOT_RETRIES    = 3
+EOT_WAIT_READS = 5     # 1 s reads to wait for the EOT response (gap erase takes up to ~2.3 s)
 INTER_BLOCK_MS = 0     # ms delay after ACK before sending next block
 
 logger = logging.getLogger('xmodem_crc')
@@ -41,13 +46,16 @@ def crc16(data):
 
 
 class XmodemCRC:
-    def __init__(self, getc, putc):
+    def __init__(self, getc, putc, progress=None):
         """
         getc(size) -> bytes: read up to size bytes from serial
         putc(data) -> int:   write bytes to serial, return bytes written
+        progress(block, total): optional, called after each acknowledged block
+                                (block counts from 1, not wrapped at 255)
         """
         self.getc = getc
         self.putc = putc
+        self.progress = progress
 
     def _send_byte(self, b):
         self.putc(bytes([b]))
@@ -143,6 +151,9 @@ class XmodemCRC:
                 self._send_can()
                 return False
 
+            if self.progress:
+                self.progress(offset // BLOCK_SIZE + 1, total_blocks)
+
             if INTER_BLOCK_MS > 0:
                 time.sleep(INTER_BLOCK_MS / 1000.0)
 
@@ -153,7 +164,11 @@ class XmodemCRC:
         for attempt in range(EOT_RETRIES):
             logger.debug('Sending EOT (attempt %d)', attempt + 1)
             self._send_byte(XMODEM_EOT)
-            response = self._recv_byte()
+            response = None
+            for _ in range(EOT_WAIT_READS):
+                response = self._recv_byte()
+                if response is not None:
+                    break
             if response == XMODEM_ACK:
                 logger.debug('EOT ACKed, transfer complete')
                 return True

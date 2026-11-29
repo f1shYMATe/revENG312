@@ -1,6 +1,6 @@
 # revENG312
 
-Replacement firmware for the ET-312 / MK-312 / micro312 family of devices, written from scratch in bare-metal C and AVR assembly. It reimplements all of the original features and adds some new ones and bug fixes, while keeping most but not all of the memory map and serial commands.
+Replacement firmware for the ET-312, MK-312 and micro312 e-stim boxes, written from scratch in bare-metal C and AVR assembly. It reimplements all of the original features and adds some new ones and bug fixes, while keeping most but not all of the memory map and serial commands.
 
 It is a clean-room reimplementation based on black-box behavioural analysis, the ET312 specification from stpihkal and source code analysis of fenbyfluid's three-twelve-bee — no original code is contained in this repository.
 
@@ -40,30 +40,49 @@ For the full list, see the [Reference Manual](docs/reference_manual/README.md#wh
 ---
 
 ### Bootloader
-The `.upg` files in this repo are fully compatible for flashing via stock bootloader.
+***[revENG312 bootloader](docs/bootloader.md)*** allows you to flash at higher speeds, has no LCD backlight flicker during flashing process and protects the bootloader section from being overwritten by wrong upload file size (stock doesn't).
 
-***[revENG312 bootloader](docs/reference_manual/README.md#12-reveng312-bootloader)*** allows you to flash at higher speeds, has no LCD backlight flicker during flashing process and protects the bootloader section from being overwritten by wrong upload file size (stock doesn't).
+---
+
+## Supported hardware
+
+| Board | MCU | Status |
+|---|---|---|
+| MK-312 | ATmega16A | ✅ beta |
+| micro312 | ATmega16A | ✅ beta |
+| ET-312 | ATmega16A | ✅ beta ¹ |
+| MK-312 | ATmega32A | ✅ beta |
+| MK-312 | ATmega1284P | ✅ beta |
+
+All targets run at 8 MHz. ¹ The ET-312 build differs only in the LCD key symbols (UP/DOWN arrows instead of LEFT/RIGHT). The ET-312 runs on the internal oscillator, see the table below.
+
+## Find your files
+
+| Board | MCU | Firmware folder | Stock bootloader | revENG312 bootloader | `fw-utils.py` |
+|---|---|---|---|---|---|
+| MK-312 | ATmega16A | `firmware/mk312/m16a/` | ✅ | ✅ v1.4 | `-m m16a` (default) |
+| micro312 | ATmega16A | `firmware/u312/` | ✅ | ✅ v1.4 | `-m m16a` (default) |
+| ET-312 | ATmega16A | `firmware/et312/` | ✅ **recommended** | ⚠️ advanced ² | `-m m16a` (default) |
+| MK-312 | ATmega32A | `firmware/mk312/m32a/` | ❌ | ✅ **v2.0 required** ³ | `-m m32a` |
+| MK-312 | ATmega1284P | `firmware/mk312/m1284/` | ❌ | ✅ **v2.0 required** ³ | `-m m1284` |
+
+² Works, but the ET-312 runs on its internal oscillator, and the revENG312 bootloader loads a fixed oscillator calibration value (`OSCCAL`) that has to be adapted to your chip by hand. A wrong value can break serial communication or start-up timing. Keep the stock bootloader and just upload the `.upg`, unless you know how to read the calibration byte and patch it into the bootloader `.hex` (see [Internal oscillator](docs/bootloader.md#internal-oscillator-and-osccal)).
+
+³ The ATmega32A and ATmega1284P `.upg` files are trimmed images (shorter uploads) and need revENG312 bootloader v2.0. If you still run v1.2 on an ATmega32A, install v2.0 once via [ISP](docs/flashing_isp.md#atmega32a--mk-312).
+
+File names and formats are described in [firmware/README.md](firmware/README.md).
 
 ## Quick start — which path is mine?
 > ### ⚠️ Caution: This repo does not contain any original firmware. If you're not in possession of the files to revert to the original state, you're on your own.
 
 | Your situation | What to do |
 |---|---|
-| I have an ISP programmer (USBasp, Arduino, etc.) and want easy updates in the future | 1. [Install the bootloader](docs/flashing_isp.md#a-install-the-bootloader) → 2. [Upload the .upg](docs/updating.md) |
-| I have an ISP programmer and don't want a bootloader | [Flash the .bin directly](docs/flashing_isp.md#b-flash-the-application-only-no-bootloader) |
-| The stock bootloader is already installed (e.g. on the micro312) | [Upload the .upg](docs/updating.md) — no programmer needed |
-| The revENG312 bootloader is already installed | [Upload the .upg](docs/updating.md) — no programmer needed |
+| The stock bootloader is installed on an ATmega16A (e.g. ET-312, micro312) | [Upload the .upg](docs/updating.md) — no programmer needed |
+| The revENG312 bootloader is installed | [Upload the .upg](docs/updating.md) — no programmer needed (ATmega32A/1284P: bootloader v2.0 required) |
+| I have an ISP programmer (USBasp, Arduino, etc.) and want easy updates in the future | 1. [Install the bootloader](docs/flashing_isp.md) → 2. [Upload the .upg](docs/updating.md) |
+| I have an ISP programmer and don't want a bootloader | [Flash the .bin directly](docs/flashing_isp.md) |
 
-Not sure whether you want the bootloader? See [docs/bootloader.md](docs/bootloader.md) — short answer: yes, you probably do.
-
-## Supported hardware
-
-| Target | MCU | Status |
-|---|---|---|
-| MK-312 | ATmega16A @ 8 MHz | ✅ beta |
-| micro312 | ATmega16A @ 8 MHz | ✅ beta |
-| _ET-312_ | _ATmega16A @ 8 MHz_ | _🧪 untested, probably works, try at own risk_ |
-| MK-312 | ATmega32A @ 8 MHz | ✅ beta |
+Not sure whether you want the revENG312 bootloader? See [docs/bootloader.md](docs/bootloader.md) — short answer: on the MK-312 and micro312 yes, you probably do. On the ET-312, keep the stock one.
 
 ## What's in this repo
 ```
@@ -71,25 +90,21 @@ firmware/
 ├─ bootloader/<mcu>/   Bootloaders, one per MCU and baud rate
 ├─ mk312/m16a/         MK-312 with ATmega16A
 ├─ mk312/m32a/         MK-312 with ATmega32A
-├─ u312/               micro312
+├─ mk312/m1284/        MK-312 with ATmega1284P
+├─ u312/               micro312 (ATmega16A)
+├─ et312/              ET-312 (ATmega16A)
 └─ SHA256SUMS          Checksums for all release files
 tools/                 Upload tool (fw-utils.py)
-docs/                  Detailed documentation
+docs/                  Documentation
 ```
-
-File names and formats are described in [firmware/README.md](firmware/README.md).
 
 ## Documentation
 
-- [docs/reference_manual/](docs/reference_manual/README.md) — reference manual: operation, output behaviour, serial interface, execute commands, module system, and all differences from the original firmware
+- [docs/](docs/README.md) — installation guides: bootloader, fuses, ISP flashing, updating
+- [Reference Manual](docs/reference_manual/README.md) — operation, output behaviour, serial interface, execute commands, module system, and all differences from the original firmware
   - [Memory Map](docs/reference_manual/memory_map.md) — virtual address mapping, all RAM and EEPROM locations a tool can access, differences from the original
   - [Execute Commands](docs/reference_manual/execute_commands.md) — all execute commands and simulated button presses, compared with the original
   - [Module Instruction Reference](docs/reference_manual/module_opcode_reference.md) — opcodes, address ranges, channel selection, conditional loading and module storage for writing your own modules
-- [docs/bootloader.md](docs/bootloader.md) — why use a bootloader, the three bootloader builds, bootloader vs. application baud rate
-- [docs/brownout_memory_corruption.md](docs/brownout_memory_corruption.md) — why brown-out detection should be enabled
-- [docs/fuses.md](docs/fuses.md) — recommended fuse settings and how to read and write them with avrdude
-- [docs/flashing_isp.md](docs/flashing_isp.md) — flashing with an ISP programmer (bootloader or application only)
-- [docs/updating.md](docs/updating.md) — updating the firmware via the bootloader
 - [tools/README.md](tools/README.md) — the `fw-utils.py` upload tool
 - [CHANGELOG.md](CHANGELOG.md) — what changed between releases
 

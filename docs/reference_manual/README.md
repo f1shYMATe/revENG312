@@ -56,7 +56,7 @@ If you know the original, the box will feel familiar. Where revENG312 behaves di
 
 | Combination | Works |
 |---|---|
-| revENG312 `.upg` image → original Erostek bootloader | Yes |
+| revENG312 `.upg` image → original Erostek bootloader | Yes, ATmega16A images (on the ET-312 this is the recommended way). The trimmed ATmega32A/1284P images need the revENG312 bootloader v2.0 |
 | Original `.upg` image → revENG312 bootloader | Yes |
 | Linked boxes, one running revENG312, the other the original firmware | Yes, in either master/slave role |
 | ErosLink and community tools using the original serial protocol | Yes |
@@ -65,13 +65,14 @@ How to install or update the firmware is described in [Updating](../updating.md)
 
 ### 1.2 revENG312 bootloader
 
-revENG312 comes with its own bootloader. You don't need it to run revENG312, since the `.upg` images also install through the original bootloader. Compared with the original bootloader, the revENG312 bootloader:
+revENG312 comes with its own bootloader. On the ATmega16A you don't need it to run revENG312, since the `.upg` images also install through the original bootloader. The ATmega32A and ATmega1284P `.upg` images are trimmed and need the revENG312 bootloader v2.0. Compared with the original bootloader, the revENG312 bootloader:
 
 - **flashes faster.** It is available in builds for 19'200, 38'400 and 250'000 baud. Each build uses one fixed baud rate.
 - **doesn't make the LCD backlight flicker** during flashing.
 - **protects itself.** An upload file of the wrong size cannot overwrite the bootloader section. The original bootloader has no such protection.
+- **accepts trimmed images** (v2.0, ATmega32A and ATmega1284P), which shortens uploads.
 
-For details and installation, see [Bootloader](../bootloader.md).
+On the ET-312, which runs on its internal oscillator, keep the original bootloader (see [Internal oscillator and OSCCAL](../bootloader.md#internal-oscillator-and-osccal)). For details and installation, see [Bootloader](../bootloader.md).
 
 ---
 
